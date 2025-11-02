@@ -34,6 +34,7 @@ contract AgoraBank is Ownable {
     /// @param _communityId The community's id, to which the stake will belong to
     /// @param _amount The amount to stake.
     function deposit(uint256 _communityId, uint256 _amount) external {
+        require(_amount > 0, "Amount must be > 0");
         // Claim rewards in the community
         uint256[] memory communityArray = new uint256[](1);
         communityArray[0] = _communityId;
@@ -54,6 +55,8 @@ contract AgoraBank is Ownable {
         StakeItem storage stakeData = stakes[_communityId][msg.sender];
         // Test timelock
         if (stakeData.lockExpires >= block.number) revert StakeNotExpired();
+        require(_amount > 0, "Amount must be > 0");
+        require(stakeData.amount >= _amount, "Insufficient stake");
         // Claim rewards in the community
         uint256[] memory communityArray = new uint256[](1);
         communityArray[0] = _communityId;
@@ -80,8 +83,9 @@ contract AgoraBank is Ownable {
             }
             stakes[_communityIds[i]][msg.sender].countRewardsFrom = uint128(block.number);
         }
-        if (userStakes > 0)
+        if (userStakes > 0 && totalStakes > 0) {
             IAgoraToken(agoAddress).mint(msg.sender, (elapsedBlocks * rewardPerBlock * userStakes) / totalStakes);
+        }
         emit RewardClaimed(_communityIds, msg.sender);
     }
 
@@ -111,6 +115,7 @@ contract AgoraBank is Ownable {
                 elapsedBlocks += block.number - stakes[_communityIds[i]][msg.sender].countRewardsFrom;
             }
         }
+        if (userStakes == 0 || totalStakes == 0) return 0;
         return (elapsedBlocks * rewardPerBlock * userStakes) / totalStakes;
     }
 }
